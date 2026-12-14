@@ -11,8 +11,12 @@ plane, and each cell's output becomes an input of three cells in the next genera
 single input glider for 200 generations, all 20,700 cells compute exactly what Rule 110 prescribes. Since
 Rule 110 is universal (Cook, 2004), so is Boulder Dash on an unbounded cave.
 
+The cave also runs Rule 110's own glider machinery: started from a row that holds three of Rule 110's
+gliders, it lets them collide, assembles a glider gun and keeps it firing (`examples/glider_gun/`).
+
 - Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. Lawrence (arXiv link to come).
-- Video: the 200-generation run, from the single approaching glider to the finished pattern (link to come).
+- Videos: the 200-generation run, from the single approaching glider to the finished pattern, and the
+  glider-gun run (links to come).
 
 ## Quick start
 
@@ -44,11 +48,15 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 | The paper's run, 200 generations from a single 1: 20,700 cells, all correct | `run_rule110.py 200` | 3.6 h |
 | The lazy simulation (structures placed just in time, debris removed) changes nothing | `run_rule110.py 20 --full` | 2 min |
 | Any finite starting row works, not just a single 1 | `run_rule110.py --row 0110100111011 --full` | 6 s |
+| The glider gun: three Rule 110 gliders collide in the cave and build a gun that fires; 699 generations, 488,601 cells, all correct | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"` | 3.5–4 days |
 
 \*Measured on one core of a cloud machine; `check_noninterference.py` uses all cores. `run_rule110.py` with no argument (30 generations) takes about a minute.
 
 ## Versions
 
+- **2.1** (December 2026): the glider gun. `examples/glider_gun/` holds an input row with three of Rule 110's
+  own gliders, a standard-library script that builds the row and shows the gun forming in Rule 110, and a
+  Slurm job for the full cave run. The cell and the engine are unchanged.
 - **2.0** (December 2026): a smaller cell. The three input lanes sit 25 squares apart instead of 79, the
   token that carries C's result to the output now takes a short staircase-shaped fiber instead of a long
   glider route, and leftover gliders are caught right where they are made. The cell's parts now fit in
@@ -95,7 +103,7 @@ bdturing/                Python package: engine wrapper and reference rules, gli
 data/cell.json           the cell: springs, walls, input and output signals, lattice vectors
 data/gliders.json        the six gliders
 checks/                  one script per claim, as above
-examples/                the cell as text caves, one per input case
+examples/                the cell as text caves, one per input case; glider_gun/, the glider-gun run
 docs/rules.md            the rules, the cell's parts, the lattice and the file formats in detail
 ```
 

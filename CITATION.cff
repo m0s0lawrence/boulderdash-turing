@@ -6,8 +6,8 @@ authors:
     given-names: Soroush
   - family-names: Lawrence
     given-names: Michael
-version: 2.0.0
-date-released: 2026-12-10
+version: 2.1.0
+date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/m0s0lawrence/boulderdash-turing"
 keywords:
