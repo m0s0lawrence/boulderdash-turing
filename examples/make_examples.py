@@ -2,7 +2,7 @@
 with the springs, walls and the input signal gliders as they are at cell time 0.
 
     python3 examples/make_examples.py
-    ./bdsim 4322 < examples/cell_111.txt     # the cell after its output time; compare with cell_011.txt"""
+    ./bdsim 1947 < examples/cell_111.txt     # the cell after its output time; compare with cell_011.txt"""
 import itertools, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from bdturing import load_cell
