@@ -1,0 +1,6 @@
+bdsim
+bdturing/libflies.so
+bdturing/libflies.dylib
+__pycache__/
+*.pyc
+checks/neighbours.json

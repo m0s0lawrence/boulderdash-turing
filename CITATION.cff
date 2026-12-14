@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software or the construction, please cite it as below."
+title: "boulderdash-turing: Rule 110 built from Boulder Dash fireflies and butterflies"
+authors:
+  - family-names: Lawrence
+    given-names: Michael
+version: 1.0.0
+date-released: 2026-12-06
+license: MIT
+repository-code: "https://github.com/m0s0lawrence/boulderdash-turing"
+keywords:
+  - Boulder Dash
+  - Rule 110
+  - cellular automata
+  - Turing completeness
+  - universality
