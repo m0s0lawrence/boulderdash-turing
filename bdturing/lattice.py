@@ -9,6 +9,10 @@ given rather than computed) are `sources`: if their value is 1, their output gli
 a cell had produced it.  A cell whose output has no successor in the lattice to eat it after its last use
 gets that successor's eater (`spare_eater`), so stray signals do not fly off forever.
 
+With `fuse=Fuse()` (bdturing.fuse), generation 0 is a row of input cells that set themselves off, and nothing is
+injected: one runner, released at the foot of the first input cell, reaches each input cell exactly when it must
+fire (see fuse.py).
+
 Lazy mode (the default) places each cell's springs and walls `act` frames before the cell is due and,
 `ret` frames after its output time, removes the still debris that only that cell owns.  Both happen far
 from any moving glider, so they change only the cost of the simulation, not its outcome; the checks run
@@ -16,6 +20,9 @@ both ways on smaller lattices to confirm it."""
 import time
 from .engine import simulate, clusters
 from .cell import load_cell
+from .engine import shift
+
+def _shiftw(w, dx, dy): return {(x + dx, y + dy) for x, y in w}
 
 def rule110(l, c, r): return int((c or r) and not (l and c and r))
 
@@ -44,8 +51,10 @@ def from_row(bits):
     return cells, sources
 
 class Lattice:
-    def __init__(self, cells, sources, cell=None, lazy=True, act=1600, ret=6500, approach=0):
+    def __init__(self, cells, sources, cell=None, lazy=True, act=1600, ret=6500, approach=0, fuse=None):
         self.c = c = cell or load_cell()
+        self.fuse = fuse
+        self.inputs = sorted(k for k in sources if k[0] == 0) if fuse else []
         self.cells = sorted(cells, key=lambda k: self.D(k)[0])
         have = set(self.cells)
         # values: the rule, applied to the sources
@@ -60,6 +69,7 @@ class Lattice:
         extra_src = set(sources) - have
         self.injections = []
         for k in sorted(needed | extra_src):
+            if fuse and k[0] == 0: continue                          # with the fuse, the input cells make their own signals
             if sources.get(k, 0):
                 D = self.D(k)
                 self.injections.append((c.TE + c.inject_delay + D[0] - approach, c.output.translate(D)))
@@ -72,6 +82,16 @@ class Lattice:
             if lazy: ev.append((D[0] + c.TE + ret, 2, k))
             ev.append((D[0] + c.TE + c.read_delay, 3, k))
         for t_, g in self.injections: ev.append((t_, 1, g))
+        if fuse and self.inputs:
+            for k in self.inputs:
+                D = self.D(k)
+                ev.append((D[0] + fuse.runner_time - 300 if lazy else None, 4, k))
+                if lazy: ev.append((D[0] + c.TE + ret, 2, k))
+            D0 = self.D(self.inputs[0]); (p, v), = fuse.runner_start.items()
+            runner = {(p[0] + D0[1], p[1] + D0[2]): v}
+            ev.append((D0[0] + fuse.runner_time, 1, type("Runner", (), {"at": staticmethod(lambda t, r=runner: dict(r))})()))
+            DL = self.D(self.inputs[-1])
+            self.t_end = fuse.runner_arrival(DL, _shiftw(fuse.walls(last=True), DL[1], DL[2]))
         t0 = min(e[0] for e in ev if e[0] is not None) - 1
         ev = [((t0 if e[0] is None else e[0]), e[1], e[2]) for e in ev]
         ev.sort(key=lambda e: (e[0], e[1]))
@@ -88,6 +108,19 @@ class Lattice:
         w = c.placed_walls(D)
         for p, v in pos.items():
             if p in self.cur or p in self.walls: self.collisions.append(("place", k, p))
+            self.cur[p] = v
+        for p in w:
+            if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
+        self.walls |= w
+        zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
+        for p in zone: self.owner.setdefault(p, set()).add(k)
+        self.placed[k] = (set(pos), w, zone); self.active.add(k)
+    def _place_input(self, k):
+        f = self.fuse; D = self.D(k); last = k == self.inputs[-1]
+        w = _shiftw(f.walls(last=last), D[1], D[2])
+        pos = f.flies(self.c, D, self.t, self.val.get(k, 0), self.walls | w, last=last, t_end=getattr(self, "t_end", None))
+        for p, v in pos.items():
+            if p in self.cur or p in self.walls or p in w: self.collisions.append(("place", k, p))
             self.cur[p] = v
         for p in w:
             if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
@@ -120,6 +153,7 @@ class Lattice:
             while self.ei < len(self.events) and self.events[self.ei][0] <= self.t:
                 _, kind, obj = self.events[self.ei]; self.ei += 1
                 if kind == 0: self._place(obj)
+                elif kind == 4: self._place_input(obj)
                 elif kind == 1:
                     g = obj.at(self.t)
                     if any(p in self.cur or p in self.walls for p in g): self.collisions.append(("inject", self.t))

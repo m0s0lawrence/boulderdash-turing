@@ -14,6 +14,11 @@ Rule 110 is universal (Cook, 2004), so is Boulder Dash on an unbounded cave.
 The cave also runs Rule 110's own glider machinery: started from a row that holds three of Rule 110's
 gliders, it lets them collide, assembles a glider gun and keeps it firing (`examples/glider_gun/`).
 
+The input row can be part of the cave too. With the *fuse*, each input cell holds a short comb of wall,
+and a 1 cell also holds a tap spring. One firefly, the runner, released at the foot of the first input cell,
+runs along all the combs and brushes each tap at exactly the moment that cell must fire: the cave is set
+up once and then left to run, with nothing injected (`bdturing/fuse.py`).
+
 - Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. Lawrence (arXiv link to come).
 - Videos: the 200-generation run, from the single approaching glider to the finished pattern, and the
   glider-gun run (links to come).
@@ -49,10 +54,19 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 | The lazy simulation (structures placed just in time, debris removed) changes nothing | `run_rule110.py 20 --full` | 2 min |
 | Any finite starting row works, not just a single 1 | `run_rule110.py --row 0110100111011 --full` | 6 s |
 | The glider gun: three Rule 110 gliders collide in the cave and build a gun that fires; 699 generations, 488,601 cells, all correct | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"` | 3.5–4 days |
+| **The fuse:** an input row of self-firing input cells, lit by one runner and with nothing injected, gives the same computation, and the runner is swallowed at the end of the row | `run_rule110.py --row 1010001000011000100001000 --fuse` | 10 s |
+| ... also with every structure placed from the start | `run_rule110.py --row 1010001000011000100001000 --fuse --full` | 40 s |
+| ... and from a single 1, 30 generations | `run_rule110.py 30 --fuse` | 1 min |
+| ... and a stretch of the glider-gun row holding all three gliders (237 cells) | see `examples/glider_gun/README.md` | 75 min |
+| The glider gun, lit by the fuse | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)" --fuse` | about 4 days |
 
 \*Measured on one core of a cloud machine; `check_noninterference.py` uses all cores. `run_rule110.py` with no argument (30 generations) takes about a minute.
 
 ## Versions
+
+- **2.2** (December 2026): the fuse. `bdturing/fuse.py` and `data/fuse.json` make the input row part of the
+  cave: input cells with a comb of wall and (for a 1) a tap spring, lit by a single runner. `run_rule110.py
+  --fuse` uses it. The cell, the lattice's other cells and the engine are unchanged.
 
 - **2.1** (December 2026): the glider gun. `examples/glider_gun/` holds an input row with three of Rule 110's
   own gliders, a standard-library script that builds the row and shows the gun forming in Rule 110, and a
@@ -102,6 +116,8 @@ src/bdsim.c              command-line tool: run a text cave for N frames
 bdturing/                Python package: engine wrapper and reference rules, gliders, the cell, the lattice
 data/cell.json           the cell: springs, walls, input and output signals, lattice vectors
 data/gliders.json        the six gliders
+data/fuse.json           the fuse: an input cell's comb and track, its tap spring and eaters, the runner
+bdturing/fuse.py         the fuse: input cells that set themselves off
 checks/                  one script per claim, as above
 examples/                the cell as text caves, one per input case; glider_gun/, the glider-gun run
 docs/rules.md            the rules, the cell's parts, the lattice and the file formats in detail

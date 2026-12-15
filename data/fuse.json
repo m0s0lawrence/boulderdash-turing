@@ -1,0 +1,102 @@
+{
+ "about": "The fuse: input cells that set themselves off. Coordinates are in an input cell's own frame (that of the Rule 110 cell it replaces); times are that cell's time.",
+ "spine_x": 0,
+ "ceiling_y": -60,
+ "jog_y": -20,
+ "ceiling_length": 186,
+ "comb": [
+  64,
+  64,
+  64,
+  63,
+  63,
+  63,
+  63
+ ],
+ "tap_finger_y": 14,
+ "tap_finger_end": 75,
+ "tap_time": 452,
+ "tap_spring": [
+  [
+   40,
+   10,
+   "F",
+   3
+  ],
+  [
+   40,
+   12,
+   "B",
+   1
+  ],
+  [
+   40,
+   13,
+   "B",
+   4
+  ],
+  [
+   41,
+   9,
+   "B",
+   2
+  ],
+  [
+   41,
+   10,
+   "B",
+   4
+  ],
+  [
+   42,
+   8,
+   "B",
+   2
+  ],
+  [
+   42,
+   11,
+   "B",
+   3
+  ],
+  [
+   43,
+   10,
+   "B",
+   3
+  ]
+ ],
+ "springs": [
+  "r_A",
+  "r_B",
+  "r_C",
+  "eat_2_FF",
+  "tr_out"
+ ],
+ "r_eater": [
+  [
+   93,
+   -39,
+   "B",
+   3
+  ]
+ ],
+ "runner_start": [
+  1,
+  100,
+  "F",
+  2
+ ],
+ "runner_time": -630,
+ "cycle": 1403,
+ "end_ceiling_length": 200,
+ "end_approach": 60,
+ "end_eater": [
+  [
+   1,
+   1,
+   "F",
+   4
+  ]
+ ]
+}

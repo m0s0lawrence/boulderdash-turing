@@ -22,6 +22,14 @@ cd ../../checks
 python3 run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"     # the cave: 488,601 cells, 3.5-4 days
 ```
 
+With `--fuse` the input row is made of input cells that set themselves off (`bdturing/fuse.py`): one runner,
+released at the foot of the first input cell, lights the fuse, and nothing is injected:
+
+```sh
+python3 run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)" --fuse   # about 4 days
+python3 run_rule110.py --row "$(python3 -c "ET='11111000100110'; print(ET*2 + '1111100010011011111100110' + ET*4 + '111110000' + ET*5 + '111110111111011111010' + ET*2)")" --fuse   # a 237-cell stretch with all three gliders, 75 min
+```
+
 The cave run computes every cell the row determines (generation i holds positions i to 1,398 − i, a
 triangle of 699 generations), exactly as the infinite row padded with ether would give. `run_gun.slurm`
 runs it as a Slurm job.
