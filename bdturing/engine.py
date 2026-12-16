@@ -110,3 +110,63 @@ def write_cave(state, walls=()):
     for (x, y), (k, d) in state.items():
         ch = "?LURD"[d]; g[y - mny][x - mnx] = ch if k == 'F' else ch.lower()
     return "@ %d %d\n" % (mnx, mny) + "\n".join("".join(r) for r in g) + "\n"
+
+# --- a persistent cave (src/world.c), for long runs -------------------------------------------------------
+_P = ctypes.c_void_p; _I = ctypes.c_int; _IP = ctypes.POINTER(ctypes.c_int)
+if _lib is not None and hasattr(_lib, "w_new"):
+    for _n, _r, _a in (("w_new", _P, []), ("w_free", None, [_P]), ("w_count", _I, [_P]), ("w_get", _I, [_P, _I, _I]),
+                       ("w_add_fly", _I, [_P, _I, _I, _I, _I]), ("w_remove_fly", _I, [_P, _I, _I]),
+                       ("w_add_walls", _I, [_P, _I, _IP]), ("w_remove_walls", None, [_P, _I, _IP]),
+                       ("w_region", _I, [_P, _I, _I, _I, _I, _IP]), ("w_region_count", _I, [_P, _I, _I, _I, _I]),
+                       ("w_region_walls", _I, [_P, _I, _I, _I, _I, _IP]), ("w_step", _I, [_P, _I]), ("w_dump", _I, [_P, _IP])):
+        getattr(_lib, _n).restype = _r; getattr(_lib, _n).argtypes = _a
+
+class World:
+    """The cave's flies and walls, kept in C between frames (src/world.c).  Reads and writes like the dict of
+    flies {(x, y): (kind, direction)} that `simulate` takes, plus wall and region operations, so a Lattice can
+    use it in place of that dict.  Same rules as `simulate`, frame for frame (checks/check_world.py)."""
+    def __init__(self):
+        if _lib is None or not hasattr(_lib, "w_new"): raise RuntimeError("the C engine is not built (run `make`)")
+        self.h = _lib.w_new()
+    def __del__(self):
+        try: _lib.w_free(self.h)
+        except Exception: pass
+    def __len__(self): return _lib.w_count(self.h)
+    @staticmethod
+    def _dec(c): c -= 1; return ('F' if c // 5 == 0 else 'B', c % 5)
+    def get(self, p, default=None):
+        c = _lib.w_get(self.h, p[0], p[1])
+        return self._dec(c) if c > 0 else default
+    def __contains__(self, p): return _lib.w_get(self.h, p[0], p[1]) > 0
+    def __getitem__(self, p):
+        v = self.get(p)
+        if v is None: raise KeyError(p)
+        return v
+    def __setitem__(self, p, v):
+        if _lib.w_add_fly(self.h, p[0], p[1], 0 if v[0] == 'F' else 1, v[1]) < 0:
+            raise ValueError("a fly placed on a wall at %s" % (p,))
+    def __delitem__(self, p):
+        if not _lib.w_remove_fly(self.h, p[0], p[1]): raise KeyError(p)
+    def update(self, d):
+        for p, v in d.items(): self[p] = v
+    @staticmethod
+    def _unpack(arr, m): return {(arr[4 * i], arr[4 * i + 1]): ('F' if arr[4 * i + 2] == 0 else 'B', arr[4 * i + 3]) for i in range(m)}
+    def as_dict(self):
+        n = len(self); arr = (ctypes.c_int * max(4, 4 * n))(); m = _lib.w_dump(self.h, arr); return self._unpack(arr, m)
+    def items(self): return self.as_dict().items()
+    def __iter__(self): return iter(self.as_dict())
+    def region(self, x0, y0, x1, y1):
+        """the flies in the box x0..x1, y0..y1"""
+        n = _lib.w_region_count(self.h, x0, y0, x1, y1); arr = (ctypes.c_int * max(4, 4 * n))()
+        m = _lib.w_region(self.h, x0, y0, x1, y1, arr); return self._unpack(arr, m)
+    def add_walls(self, w):
+        flat = [c for p in w for c in p]; arr = (ctypes.c_int * max(2, len(flat)))(*flat)
+        if _lib.w_add_walls(self.h, len(flat) // 2, arr): raise ValueError("a wall placed on a fly")
+    def remove_walls(self, w):
+        flat = [c for p in w for c in p]; arr = (ctypes.c_int * max(2, len(flat)))(*flat)
+        _lib.w_remove_walls(self.h, len(flat) // 2, arr)
+    def walls_in(self, x0, y0, x1, y1):
+        arr = (ctypes.c_int * max(2, 2 * (x1 - x0 + 1) * (y1 - y0 + 1)))()
+        m = _lib.w_region_walls(self.h, x0, y0, x1, y1, arr); return {(arr[2 * i], arr[2 * i + 1]) for i in range(m)}
+    def step(self, frames):
+        if frames > 0: _lib.w_step(self.h, frames)

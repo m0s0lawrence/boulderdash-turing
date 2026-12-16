@@ -46,6 +46,8 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 | Claim in the paper | Command (in `checks/`) | Time* |
 | --- | --- | --- |
 | The C engine follows the fly rules exactly (300 random crowded caves with walls, 60 frames each); the six gliders have the stated periods and displacements | `check_engine.py` | 6 s |
+| The persistent C cave used for long runs (2.3) follows the same rules frame for frame, with flies and walls added and removed between runs | `check_world.py` | 2 s |
+| ... and a lattice run with it goes through exactly the same states as with the original engine, the whole cave compared every 499 frames | `check_world_lattice.py --row 0001001101111100 --fuse --step 499` | 5 s |
 | **Lemma 1, the cell is correct:** in each of the 8 input cases the output glider is present exactly when Rule 110 gives 1, and nothing is left moving except signals on their lanes | `check_cell.py` | 1 s |
 | Only 2 other cells and 2 other signal lanes ever come within 6 squares of a cell's footprint | `find_neighbours.py` | 6 s |
 | **Lemma 2, cells do not interfere:** a cell with those 2 neighbours, and the 7 signal lanes that feed them or pass nearby each present or absent: in all 128 combinations every cell computes Rule 110 and nothing stray is left near the cell | `check_noninterference.py` | 15 s |
@@ -53,17 +55,24 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 | The paper's run, 200 generations from a single 1: 20,700 cells, all correct | `run_rule110.py 200` | 3.6 h |
 | The lazy simulation (structures placed just in time, debris removed) changes nothing | `run_rule110.py 20 --full` | 2 min |
 | Any finite starting row works, not just a single 1 | `run_rule110.py --row 0110100111011 --full` | 6 s |
-| The glider gun: three Rule 110 gliders collide in the cave and build a gun that fires; 699 generations, 488,601 cells, all correct | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"` | 3.5–4 days |
+| The glider gun: three Rule 110 gliders collide in the cave and build a gun that fires; 699 generations, 488,601 cells, all correct | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"` | 3.5–4 days before 2.3; less than a day since (not yet timed) |
 | **The fuse:** an input row of self-firing input cells, lit by one runner and with nothing injected, gives the same computation, and the runner is swallowed at the end of the row | `run_rule110.py --row 1010001000011000100001000 --fuse` | 10 s |
 | ... also with every structure placed from the start | `run_rule110.py --row 1010001000011000100001000 --fuse --full` | 40 s |
 | ... and from a single 1, 30 generations | `run_rule110.py 30 --fuse` | 1 min |
 | ... and a stretch of the glider-gun row holding all three gliders (237 cells) | see `examples/glider_gun/README.md` | 75 min |
-| The glider gun, lit by the fuse | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)" --fuse` | about 4 days |
+| The glider gun, lit by the fuse | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)" --fuse` | about 15 h (estimated from a partial run; about 12 days before 2.3) |
 
 \*Measured on one core of a cloud machine; `check_noninterference.py` uses all cores. `run_rule110.py` with no argument (30 generations) takes about a minute.
 
 ## Versions
 
+- **2.3** (December 2026): a faster engine for long runs. `src/world.c` keeps the cave (flies and walls) in C
+  between frames, so a run that places and retires cells every few frames no longer copies the whole cave in
+  and out each time; `Lattice(..., world=True)` (the default) uses it, and `world=False` gives the original.
+  The rules are unchanged: `check_world.py` compares the two engines frame for frame, and
+  `check_world_lattice.py` compares whole lattice runs (identical states throughout, e.g. 5,550 cells of the
+  glider-gun row with the fuse, compared every 3,000 frames). The glider-gun run with the fuse is about 20
+  times faster.
 - **2.2** (December 2026): the fuse. `bdturing/fuse.py` and `data/fuse.json` make the input row part of the
   cave: input cells with a comb of wall and (for a 1) a tap spring, lit by a single runner. `run_rule110.py
   --fuse` uses it. The cell, the lattice's other cells and the engine are unchanged.

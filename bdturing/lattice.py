@@ -18,7 +18,7 @@ Lazy mode (the default) places each cell's springs and walls `act` frames before
 from any moving glider, so they change only the cost of the simulation, not its outcome; the checks run
 both ways on smaller lattices to confirm it."""
 import time
-from .engine import simulate, clusters
+from .engine import simulate, clusters, World
 from .cell import load_cell
 from .engine import shift
 
@@ -51,8 +51,9 @@ def from_row(bits):
     return cells, sources
 
 class Lattice:
-    def __init__(self, cells, sources, cell=None, lazy=True, act=1600, ret=6500, approach=0, fuse=None):
+    def __init__(self, cells, sources, cell=None, lazy=True, act=1600, ret=6500, approach=0, fuse=None, world=True):
         self.c = c = cell or load_cell()
+        self.world = world        # keep the cave in C between frames (World): same rules, far less copying
         self.fuse = fuse
         self.inputs = sorted(k for k in sources if k[0] == 0) if fuse else []
         self.cells = sorted(cells, key=lambda k: self.D(k)[0])
@@ -96,7 +97,7 @@ class Lattice:
         ev = [((t0 if e[0] is None else e[0]), e[1], e[2]) for e in ev]
         ev.sort(key=lambda e: (e[0], e[1]))
         self.events = ev; self.ei = 0; self.t = t0
-        self.cur = {}; self.walls = set()
+        self.cur = World() if world else {}; self.walls = set()
         self.placed = {}; self.owner = {}; self.state = {}; self.done = set(); self.active = set(); self.retired = set()
         self.collisions = []
     def D(self, k): return add(add((0, 0, 0), self.c.V, k[0]), self.c.H, k[1])
@@ -112,6 +113,7 @@ class Lattice:
         for p in w:
             if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
         self.walls |= w
+        if self.world: self.cur.add_walls(w)
         zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
         for p in zone: self.owner.setdefault(p, set()).add(k)
         self.placed[k] = (set(pos), w, zone); self.active.add(k)
@@ -125,15 +127,24 @@ class Lattice:
         for p in w:
             if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
         self.walls |= w
+        if self.world: self.cur.add_walls(w)
         zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
         for p in zone: self.owner.setdefault(p, set()).add(k)
         self.placed[k] = (set(pos), w, zone); self.active.add(k)
     def _retire(self, k):
         pos, w, zone = self.placed.pop(k)
-        cand = {p: v for p, v in self.cur.items() if p in zone}
+        if self.world:
+            # only flies near the zone can matter: read just its box from the cave (and in 8 frames a fly
+            # meets only walls within 9 squares of where it starts)
+            x0 = min(p[0] for p in zone); x1 = max(p[0] for p in zone); y0 = min(p[1] for p in zone); y1 = max(p[1] for p in zone)
+            box = self.cur.region(x0 - 4, y0 - 4, x1 + 4, y1 + 4)
+            cand = {p: v for p, v in box.items() if p in zone}
+        else:
+            box = self.cur
+            cand = {p: v for p, v in self.cur.items() if p in zone}
         if cand:
-            local = {p: v for p, v in self.cur.items() if any((p[0] + a, p[1] + b) in zone for a in (-4, 0, 4) for b in (-4, 0, 4))}
-            later = simulate(local, 8, self.walls)
+            local = {p: v for p, v in box.items() if any((p[0] + a, p[1] + b) in zone for a in (-4, 0, 4) for b in (-4, 0, 4))}
+            later = simulate(local, 8, self.cur.walls_in(x0 - 16, y0 - 16, x1 + 16, y1 + 16) if self.world else self.walls)
             for cl in clusters(cand, 3):
                 # only still debris owned by this cell alone; never a glider passing by
                 if all(later.get(p) == v for p, v in cl.items()) and all(self.owner.get(p) == {k} for p in cl):
@@ -144,12 +155,15 @@ class Lattice:
                 o.discard(k)
                 if not o: del self.owner[p]
         self.walls -= w
+        if self.world: self.cur.remove_walls(w)
         self.active.discard(k); self.retired.add(k)
     def advance(self, to):
         while self.t < to:
             nxt = min(self.events[self.ei][0] if self.ei < len(self.events) else to, to)
             if nxt > self.t:
-                self.cur = simulate(self.cur, nxt - self.t, self.walls); self.t = nxt
+                if self.world: self.cur.step(nxt - self.t)
+                else: self.cur = simulate(self.cur, nxt - self.t, self.walls)
+                self.t = nxt
             while self.ei < len(self.events) and self.events[self.ei][0] <= self.t:
                 _, kind, obj = self.events[self.ei]; self.ei += 1
                 if kind == 0: self._place(obj)
