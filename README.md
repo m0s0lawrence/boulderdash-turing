@@ -54,6 +54,7 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 | 100 generations from a single 1: 5,350 cells, all correct | `run_rule110.py 100` | 22 min |
 | The paper's run, 200 generations from a single 1: 20,700 cells, all correct | `run_rule110.py 200` | 3.6 h |
 | The lazy simulation (structures placed just in time, debris removed) changes nothing | `run_rule110.py 20 --full` | 2 min |
+| ... the same, cell for cell, on large rows: a lazy and a full run of the same row compared | `compare_full_lazy.py --row ... --fuse` | see `examples/full_vs_lazy` |
 | Any finite starting row works, not just a single 1 | `run_rule110.py --row 0110100111011 --full` | 6 s |
 | The glider gun: three Rule 110 gliders collide in the cave and build a gun that fires; 699 generations, 488,601 cells, all correct | `run_rule110.py --row "$(cat ../examples/glider_gun/gun_row.txt)"` | 3.5–4 days before 2.3; less than a day since (not yet timed) |
 | **The fuse:** an input row of self-firing input cells, lit by one runner and with nothing injected, gives the same computation, and the runner is swallowed at the end of the row | `run_rule110.py --row 1010001000011000100001000 --fuse` | 10 s |
@@ -66,6 +67,10 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 
 ## Versions
 
+- **2.3.1** (December 2026): a full run (`lazy=False`) no longer keeps the bookkeeping only needed for
+  retiring cells, so full runs of large rows fit in memory (13,924 cells: 0.9 GB instead of about 18 GB).
+  `checks/compare_full_lazy.py` runs a row both ways and compares every cell; `examples/full_vs_lazy` runs it on
+  stretches of the glider-gun row.
 - **2.3** (December 2026): a faster engine for long runs. `src/world.c` keeps the cave (flies and walls) in C
   between frames, so a run that places and retires cells every few frames no longer copies the whole cave in
   and out each time; `Lattice(..., world=True)` (the default) uses it, and `world=False` gives the original.

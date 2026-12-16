@@ -114,8 +114,10 @@ class Lattice:
             if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
         self.walls |= w
         if self.world: self.cur.add_walls(w)
-        zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
-        for p in zone: self.owner.setdefault(p, set()).add(k)
+        if self.lazy:                    # (the zone is only for retiring the cell, which a full run never does)
+            zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
+            for p in zone: self.owner.setdefault(p, set()).add(k)
+        else: zone = None
         self.placed[k] = (set(pos), w, zone); self.active.add(k)
     def _place_input(self, k):
         f = self.fuse; D = self.D(k); last = k == self.inputs[-1]
@@ -128,8 +130,10 @@ class Lattice:
             if p in self.cur or p in self.walls: self.collisions.append(("wall", k, p))
         self.walls |= w
         if self.world: self.cur.add_walls(w)
-        zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
-        for p in zone: self.owner.setdefault(p, set()).add(k)
+        if self.lazy:                    # (the zone is only for retiring the cell, which a full run never does)
+            zone = {(x + a, y + b) for (x, y) in list(pos) + list(w) for a in range(-3, 4) for b in range(-3, 4)}
+            for p in zone: self.owner.setdefault(p, set()).add(k)
+        else: zone = None
         self.placed[k] = (set(pos), w, zone); self.active.add(k)
     def _retire(self, k):
         pos, w, zone = self.placed.pop(k)
