@@ -17,7 +17,7 @@
 # and a job that is stopped (time limit, preemption, scancel) is continued by submitting it again.
 # Submit from the repository root.  Keep the checkpoint where the next job can see it (here: the repository).
 set -e
-make
+make -B           # build here, for this machine
 CPUS=${SLURM_CPUS_PER_TASK:-1}
 export OMP_NUM_THREADS=1
 echo "node $(hostname), $CPUS threads, $(date)"
