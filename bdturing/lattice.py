@@ -227,7 +227,7 @@ class Lattice:
         """run to the end; with `checkpoint` (a file name), save the run there every `checkpoint_every` seconds
         (Lattice.resume carries on from it, with any number of threads)"""
         T = self.end_time(); t0 = time.time(); last = t0; saved = t0
-        chunk = chunk or (20000 if self.threads > 1 else 2000)
+        chunk = chunk or 2000
         while self.t < T:
             self.advance(min(T, self.t + chunk))
             if report and time.time() - last > every:
