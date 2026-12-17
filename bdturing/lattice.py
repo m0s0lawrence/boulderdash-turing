@@ -239,7 +239,7 @@ class Lattice:
     def save(self, path):
         """save the run (its flies, time, reads and collisions; the walls and the rest are rebuilt from the row)"""
         import pickle
-        tmp = path + ".tmp"
+        tmp = "%s.%s.%d.tmp" % (path, os.uname()[1], os.getpid())
         with open(tmp, "wb") as f:
             pickle.dump({"t": self.t, "ei": self.ei, "state": self.state, "collisions": self.collisions,
                          "ncells": len(self.cells), "nflies": len(self.cur), "flies": self.cur.dump_bytes()}, f, protocol=4)

@@ -12,7 +12,7 @@ all: bdsim bdturing/$(SO)
 bdsim: src/bdsim.c src/flies.c src/flies.h
 	$(CC) $(CFLAGS) -o $@ src/bdsim.c src/flies.c
 bdturing/$(SO): src/flies.c src/flies.h src/world.c src/world_mt.c
-	$(CC) $(CFLAGS) $(SOFLAGS) -o $@ src/flies.c src/world.c src/world_mt.c -lpthread
+	$(CC) $(CFLAGS) $(SOFLAGS) -o $@.$$$$.tmp src/flies.c src/world.c src/world_mt.c -lpthread && mv -f $@.$$$$.tmp $@
 check-mt: checks/check_world_mt.c src/world.c src/world_mt.c
 	$(CC) $(CFLAGS) -o check_world_mt checks/check_world_mt.c src/world.c src/world_mt.c -lpthread
 	./check_world_mt 300
