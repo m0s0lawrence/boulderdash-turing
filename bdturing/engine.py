@@ -118,7 +118,7 @@ if _lib is not None and hasattr(_lib, "w_new"):
                        ("w_add_fly", _I, [_P, _I, _I, _I, _I]), ("w_remove_fly", _I, [_P, _I, _I]),
                        ("w_add_walls", _I, [_P, _I, _IP]), ("w_remove_walls", None, [_P, _I, _IP]),
                        ("w_region", _I, [_P, _I, _I, _I, _I, _IP]), ("w_region_count", _I, [_P, _I, _I, _I, _I]),
-                       ("w_region_walls", _I, [_P, _I, _I, _I, _I, _IP]), ("w_step", _I, [_P, _I]), ("w_dump", _I, [_P, _IP])):
+                       ("w_region_walls", _I, [_P, _I, _I, _I, _I, _IP]), ("w_step", _I, [_P, _I]), ("w_dump", _I, [_P, _IP]), ("w_compact", None, [_P])):
         getattr(_lib, _n).restype = _r; getattr(_lib, _n).argtypes = _a
 
 class World:
@@ -170,3 +170,4 @@ class World:
         m = _lib.w_region_walls(self.h, x0, y0, x1, y1, arr); return {(arr[2 * i], arr[2 * i + 1]) for i in range(m)}
     def step(self, frames):
         if frames > 0: _lib.w_step(self.h, frames)
+    def compact(self): _lib.w_compact(self.h)      # free storage for parts of the cave left empty

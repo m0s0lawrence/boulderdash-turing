@@ -67,6 +67,11 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 
 ## Versions
 
+- **2.4** (December 2026): the persistent cave stores the cave in small blocks (16 x 4 squares) with a bit mask
+  of the flies in each row, and walks only the blocks that hold flies, in reading order. Same rules, same
+  results: `check_world.py`, and `check_world_lattice.py` on 1,406 and 5,550 cells of the glider-gun row with the
+  fuse (identical caves throughout). About 1.75x faster on large full runs (838,801 flies: 52 instead of 93 ms a
+  frame), about 1.2x on the lazy glider-gun run, where the cost per fly is mostly memory traffic.
 - **2.3.1** (December 2026): a full run (`lazy=False`) no longer keeps the bookkeeping only needed for
   retiring cells, so full runs of large rows fit in memory (13,924 cells: 0.9 GB instead of about 18 GB).
   `checks/compare_full_lazy.py` runs a row both ways and compares every cell; `examples/full_vs_lazy` runs it on

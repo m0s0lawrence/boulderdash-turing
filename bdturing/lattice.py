@@ -159,7 +159,7 @@ class Lattice:
                 o.discard(k)
                 if not o: del self.owner[p]
         self.walls -= w
-        if self.world: self.cur.remove_walls(w)
+        if self.world: self.cur.remove_walls(w); self.cur.compact() if len(self.retired) % 64 == 63 else None
         self.active.discard(k); self.retired.add(k)
     def advance(self, to):
         while self.t < to:
