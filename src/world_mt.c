@@ -15,7 +15,9 @@
  * Storage: blocks of 16 x 4 squares as in world.c, found through a two-level directory (a hash of 64 x 64-block
  * pages, then the page) that several threads can read and add to at once.
  * Copyright (c) 2026 Michael Lawrence.  MIT license. */
+#define _GNU_SOURCE
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
@@ -277,8 +279,35 @@ static void run_band(ctx *C, int b) {
         atomic_store_explicit(&D->all_done, t, memory_order_release);
     }
 }
+/* Keep each thread on one CPU for the whole run (Linux).  The memory a thread first writes is placed near its
+ * CPU (rehome), and its band stays its own from step to step; a thread that the system moved to another socket
+ * between steps would reach all of its memory from afar.  CPUs are taken socket by socket, so neighbouring bands
+ * share a socket.  This changes where threads run, never what they compute. */
+#ifdef __linux__
+#include <sched.h>
+static int pkg_of(int cpu) {
+    char path[128]; snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/topology/physical_package_id", cpu);
+    FILE *f = fopen(path, "r"); int p = 0; if (f) { if (fscanf(f, "%d", &p) != 1) p = 0; fclose(f); } return p;
+}
+static void pin(int b) {
+    if (getenv("BD_NO_PIN")) return;
+    cpu_set_t set; CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof set, &set)) return;
+    int cpus[CPU_SETSIZE], key[CPU_SETSIZE], n = 0;
+    for (int c = 0; c < CPU_SETSIZE; c++) if (CPU_ISSET(c, &set)) { cpus[n] = c; key[n] = pkg_of(c) * CPU_SETSIZE + c; n++; }
+    if (!n) return;
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && key[j] < key[j - 1]; j--) {   /* by socket, then number */
+        int t = key[j]; key[j] = key[j - 1]; key[j - 1] = t; t = cpus[j]; cpus[j] = cpus[j - 1]; cpus[j - 1] = t;
+    }
+    cpu_set_t one; CPU_ZERO(&one); CPU_SET(cpus[b % n], &one);
+    pthread_setaffinity_np(pthread_self(), sizeof one, &one);
+}
+#else
+static void pin(int b) { (void)b; }
+#endif
 static void *thread_main(void *arg) {
     ctx C = *(ctx *)arg; free(arg); world *W = C.W; int gen = 0;
+    pin(C.band);
     for (;;) {
         pthread_mutex_lock(&W->gm);
         while (W->gen == gen && !W->quit) pthread_cond_wait(&W->gc, &W->gm);
