@@ -23,6 +23,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <sched.h>
+#include <time.h>
 
 static const int SX[5] = {0, -1, 0, 1, 0}, SY[5] = {0, 0, -1, 0, 1};
 static const int LEFTOF[5] = {0, 4, 1, 2, 3};
@@ -57,6 +58,7 @@ typedef struct band {
     block **Q; int nq, qcap; pthread_mutex_t qm;   /* blocks that gained flies, to be merged in */
     _Atomic int top_done, all_done;   /* last frame whose first block row / whole band is finished */
     probe **ph, **pe; int nph, npe, cph, cpe;  /* its reads in this step: before top_done / at the end of the frame */
+    double t_work, t_up, t_down, t_set; long nfl;   /* timing (BD_STATS): working, waiting above / below, settling */
 } band;
 
 typedef struct world {
@@ -204,6 +206,8 @@ static void step1(ctx *C, int frame) {               /* one frame, one thread */
 }
 
 /* ---------- the threads ---------- */
+static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + 1e-9 * ts.tv_nsec; }
+static int stats_on = -1;
 static inline void waitfor(_Atomic int *x, int t) {
     int spins = 0;
     while (atomic_load_explicit(x, memory_order_acquire) < t) { if (++spins > 200) { sched_yield(); spins = 0; } }
@@ -253,11 +257,17 @@ static void barrier(world *W) {                      /* all threads wait here fo
 }
 static void run_band(ctx *C, int b) {
     world *W = C->W; band *D = &W->B[b]; int last = b == W->nth - 1, F0 = W->frame, T0 = W->tnow, ih = 0, ie = 0;
+    int st = stats_on; double t0 = st ? now_s() : 0, t1;
+    D->t_work = D->t_up = D->t_down = D->t_set = 0;
+#define TICK(acc) if (st) { t1 = now_s(); D->acc += t1 - t0; t0 = t1; }
     if (W->rehome) { rehome(C, b); barrier(W); C->ck = 0; C->cp = NULL; }
+    TICK(t_set)
     for (int t = 1; t <= W->nf; t++) {
         int frame = F0 + t;
         if (b > 0) waitfor(&W->B[b - 1].all_done, t);
+        TICK(t_up)
         bsettle(D);
+        TICK(t_set)
         block **A = D->A; int n = D->na, s = 0;
         int lastrow = last ? INT32_MAX : D->hi - 1;
         /* the first row of blocks */
@@ -267,17 +277,22 @@ static void run_band(ctx *C, int b) {
         atomic_store_explicit(&D->top_done, t, memory_order_release);
         /* the rows in between */
         while (s < n && A[s]->by < lastrow) { e = s; while (e < n && A[e]->by == A[s]->by) e++; blockrow(C, A, s, e, frame); s = e; }
+        TICK(t_work)
         /* the last row of blocks: after the band below has finished its first row of blocks of the previous frame */
         if (!last) {
             waitfor(&W->B[b + 1].top_done, t - 1);
+            TICK(t_down)
             bsettle(D); A = D->A; n = D->na;
+            TICK(t_set)
             s = 0; while (s < n && A[s]->by < lastrow) s++;
             e = s; while (e < n && A[e]->by == lastrow) e++;
             blockrow(C, A, s, e, frame);
         }
         while (ie < D->npe && D->pe[ie]->t == T0 + t) evalp(C, D->pe[ie++]);
         atomic_store_explicit(&D->all_done, t, memory_order_release);
+        TICK(t_work)
     }
+#undef TICK
 }
 /* Keep each thread on one CPU for the whole run (Linux).  The memory a thread first writes is placed near its
  * CPU (rehome), and its band stays its own from step to step; a thread that the system moved to another socket
@@ -341,6 +356,7 @@ static void partition(world *W) {
         D->hi = hi;
         if (D->cap < e - s + 1) { D->cap = (e - s + 1) * 2; D->A = realloc(D->A, D->cap * sizeof(block *)); }
         memcpy(D->A, W->A + s, (e - s) * sizeof(block *)); D->na = e - s;
+        D->nfl = 0; for (int i = s; i < e; i++) D->nfl += W->A[i]->nfly;
         s = e; lo = hi;
     }
 }
@@ -453,9 +469,18 @@ int wm_step(void *p, int frames) {
             else padd(&D->pe, &D->npe, &D->cpe, P);
         }
         W->nf = frames;
+        if (stats_on < 0) stats_on = getenv("BD_STATS") != NULL;
+        double ts0 = stats_on ? now_s() : 0;
         pthread_mutex_lock(&W->gm); W->ndone = 0; W->gen++; pthread_cond_broadcast(&W->gc);
         while (W->ndone < W->nth) pthread_cond_wait(&W->dc, &W->gm);
         pthread_mutex_unlock(&W->gm);
+        if (stats_on) {
+            /* per band: flies, blocks, seconds working / waiting for the band above / below / settling lists */
+            fprintf(stderr, "bdstats step %d frames, %.1f s:", frames, now_s() - ts0);
+            for (int b = 0; b < W->nth; b++) { band *D = &W->B[b];
+                fprintf(stderr, " [%d %ld %d w%.1f u%.1f d%.1f s%.1f]", b, D->nfl, D->na, D->t_work, D->t_up, D->t_down, D->t_set); }
+            fprintf(stderr, "\n");
+        }
         W->rehome = 0;
         W->frame += frames;
         /* back to one list: the bands' lists in order, plus everything queued */
