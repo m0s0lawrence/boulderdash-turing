@@ -120,54 +120,104 @@ if _lib is not None and hasattr(_lib, "w_new"):
                        ("w_region", _I, [_P, _I, _I, _I, _I, _IP]), ("w_region_count", _I, [_P, _I, _I, _I, _I]),
                        ("w_region_walls", _I, [_P, _I, _I, _I, _I, _IP]), ("w_step", _I, [_P, _I]), ("w_dump", _I, [_P, _IP]), ("w_compact", None, [_P])):
         getattr(_lib, _n).restype = _r; getattr(_lib, _n).argtypes = _a
+if _lib is not None and hasattr(_lib, "wm_new"):
+    for _n, _r, _a in (("wm_new", _P, [_I]), ("wm_free", None, [_P]), ("wm_count", _I, [_P]), ("wm_get", _I, [_P, _I, _I]),
+                       ("wm_add_fly", _I, [_P, _I, _I, _I, _I]), ("wm_remove_fly", _I, [_P, _I, _I]),
+                       ("wm_add_walls", _I, [_P, _I, _IP]), ("wm_remove_walls", None, [_P, _I, _IP]),
+                       ("wm_region", _I, [_P, _I, _I, _I, _I, _IP]), ("wm_region_count", _I, [_P, _I, _I, _I, _I]),
+                       ("wm_region_walls", _I, [_P, _I, _I, _I, _I, _IP]), ("wm_step", _I, [_P, _I]), ("wm_dump", _I, [_P, _IP]),
+                       ("wm_compact", None, [_P]), ("wm_set_time", None, [_P, _I]), ("wm_get_time", _I, [_P]),
+                       ("wm_rehome", None, [_P]), ("wm_probe", _I, [_P, _I, _I, _IP, _IP, _I]),
+                       ("wm_probe_results", _I, [_P, _IP, _IP, _I]), ("wm_probe_pending", _I, [_P]),
+                       ("wm_add_flies", _I, [_P, _I, _IP]), ("wm_clear_flies", None, [_P]), ("wm_threads", _I, [_P])):
+        getattr(_lib, _n).restype = _r; getattr(_lib, _n).argtypes = _a
+
+class _Fns:
+    """the C functions behind a World: w_* (src/world.c) or wm_* (src/world_mt.c, threaded)"""
+    def __init__(self, prefix):
+        for n in ("free", "count", "get", "add_fly", "remove_fly", "add_walls", "remove_walls", "region", "region_count",
+                  "region_walls", "step", "dump", "compact"):
+            setattr(self, n, getattr(_lib, prefix + n))
 
 class World:
     """The cave's flies and walls, kept in C between frames (src/world.c).  Reads and writes like the dict of
     flies {(x, y): (kind, direction)} that `simulate` takes, plus wall and region operations, so a Lattice can
-    use it in place of that dict.  Same rules as `simulate`, frame for frame (checks/check_world.py)."""
-    def __init__(self):
+    use it in place of that dict.  Same rules as `simulate`, frame for frame (checks/check_world.py).
+
+    World(threads=P) keeps the cave in src/world_mt.c and steps it with P threads (P = 1: that engine, one thread),
+    with exactly the same result (checks/check_world_mt.c); it can also read gliders inside its steps (probe)."""
+    def __init__(self, threads=0):
         if _lib is None or not hasattr(_lib, "w_new"): raise RuntimeError("the C engine is not built (run `make`)")
-        self.h = _lib.w_new()
+        self.threads = threads
+        if threads:
+            if not hasattr(_lib, "wm_new"): raise RuntimeError("the threaded engine is not built (run `make`)")
+            self.f = _Fns("wm_"); self.h = _lib.wm_new(threads)
+        else:
+            self.f = _Fns("w_"); self.h = _lib.w_new()
     def __del__(self):
-        try: _lib.w_free(self.h)
+        try: self.f.free(self.h)
         except Exception: pass
-    def __len__(self): return _lib.w_count(self.h)
+    def __len__(self): return self.f.count(self.h)
     @staticmethod
     def _dec(c): c -= 1; return ('F' if c // 5 == 0 else 'B', c % 5)
     def get(self, p, default=None):
-        c = _lib.w_get(self.h, p[0], p[1])
+        c = self.f.get(self.h, p[0], p[1])
         return self._dec(c) if c > 0 else default
-    def __contains__(self, p): return _lib.w_get(self.h, p[0], p[1]) > 0
+    def __contains__(self, p): return self.f.get(self.h, p[0], p[1]) > 0
     def __getitem__(self, p):
         v = self.get(p)
         if v is None: raise KeyError(p)
         return v
     def __setitem__(self, p, v):
-        if _lib.w_add_fly(self.h, p[0], p[1], 0 if v[0] == 'F' else 1, v[1]) < 0:
+        if self.f.add_fly(self.h, p[0], p[1], 0 if v[0] == 'F' else 1, v[1]) < 0:
             raise ValueError("a fly placed on a wall at %s" % (p,))
     def __delitem__(self, p):
-        if not _lib.w_remove_fly(self.h, p[0], p[1]): raise KeyError(p)
+        if not self.f.remove_fly(self.h, p[0], p[1]): raise KeyError(p)
     def update(self, d):
         for p, v in d.items(): self[p] = v
     @staticmethod
     def _unpack(arr, m): return {(arr[4 * i], arr[4 * i + 1]): ('F' if arr[4 * i + 2] == 0 else 'B', arr[4 * i + 3]) for i in range(m)}
     def as_dict(self):
-        n = len(self); arr = (ctypes.c_int * max(4, 4 * n))(); m = _lib.w_dump(self.h, arr); return self._unpack(arr, m)
+        n = len(self); arr = (ctypes.c_int * max(4, 4 * n))(); m = self.f.dump(self.h, arr); return self._unpack(arr, m)
     def items(self): return self.as_dict().items()
     def __iter__(self): return iter(self.as_dict())
     def region(self, x0, y0, x1, y1):
         """the flies in the box x0..x1, y0..y1"""
-        n = _lib.w_region_count(self.h, x0, y0, x1, y1); arr = (ctypes.c_int * max(4, 4 * n))()
-        m = _lib.w_region(self.h, x0, y0, x1, y1, arr); return self._unpack(arr, m)
+        n = self.f.region_count(self.h, x0, y0, x1, y1); arr = (ctypes.c_int * max(4, 4 * n))()
+        m = self.f.region(self.h, x0, y0, x1, y1, arr); return self._unpack(arr, m)
     def add_walls(self, w):
         flat = [c for p in w for c in p]; arr = (ctypes.c_int * max(2, len(flat)))(*flat)
-        if _lib.w_add_walls(self.h, len(flat) // 2, arr): raise ValueError("a wall placed on a fly")
+        if self.f.add_walls(self.h, len(flat) // 2, arr): raise ValueError("a wall placed on a fly")
     def remove_walls(self, w):
         flat = [c for p in w for c in p]; arr = (ctypes.c_int * max(2, len(flat)))(*flat)
-        _lib.w_remove_walls(self.h, len(flat) // 2, arr)
+        self.f.remove_walls(self.h, len(flat) // 2, arr)
     def walls_in(self, x0, y0, x1, y1):
         arr = (ctypes.c_int * max(2, 2 * (x1 - x0 + 1) * (y1 - y0 + 1)))()
-        m = _lib.w_region_walls(self.h, x0, y0, x1, y1, arr); return {(arr[2 * i], arr[2 * i + 1]) for i in range(m)}
+        m = self.f.region_walls(self.h, x0, y0, x1, y1, arr); return {(arr[2 * i], arr[2 * i + 1]) for i in range(m)}
     def step(self, frames):
-        if frames > 0: _lib.w_step(self.h, frames)
-    def compact(self): _lib.w_compact(self.h)      # free storage for parts of the cave left empty
+        if frames > 0 and self.f.step(self.h, frames): raise RuntimeError("step refused: a read is due in the past")
+    def compact(self): self.f.compact(self.h)      # free storage for parts of the cave left empty
+    def is_wall(self, p): return self.f.get(self.h, p[0], p[1]) == -2
+    def occupied(self, p): return self.f.get(self.h, p[0], p[1]) != 0
+    # --- threaded engine only ---
+    def set_time(self, t): _lib.wm_set_time(self.h, t)
+    def time(self): return _lib.wm_get_time(self.h)
+    def rehome(self): _lib.wm_rehome(self.h)
+    def probe(self, t, glider_flies, ident):
+        """read at the end of frame t (> the current time): do these squares hold these flies (1), none (0), else -1"""
+        items = list(glider_flies.items()); n = len(items)
+        xy = (ctypes.c_int * (2 * n))(*[c for p, v in items for c in p])
+        code = (ctypes.c_int * n)(*[1 + 5 * (0 if v[0] == 'F' else 1) + v[1] for p, v in items])
+        if _lib.wm_probe(self.h, t, n, xy, code, ident): raise ValueError("read refused (in the past, or more than 3 rows tall)")
+    def probe_results(self):
+        n = _lib.wm_probe_pending(self.h) + 1024; ids = (ctypes.c_int * n)(); res = (ctypes.c_int * n)(); out = []
+        while True:
+            m = _lib.wm_probe_results(self.h, ids, res, n); out += [(ids[i], res[i]) for i in range(m)]
+            if m < n: return out
+    def dump_bytes(self):
+        n = len(self); arr = (ctypes.c_int * max(4, 4 * n))(); m = self.f.dump(self.h, arr); return bytes(memoryview(arr))[:16 * m]
+    def load_bytes(self, b):
+        """replace every fly by the flies of dump_bytes"""
+        _lib.wm_clear_flies(self.h); n = len(b) // 16
+        arr = (ctypes.c_int * max(4, 4 * n)).from_buffer_copy(b + bytes(16 * max(0, 1 - n)))
+        if _lib.wm_add_flies(self.h, n, arr): raise ValueError("a saved fly falls on a wall")

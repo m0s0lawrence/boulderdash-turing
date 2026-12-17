@@ -33,3 +33,7 @@ python3 run_rule110.py --row "$(python3 -c "ET='11111000100110'; print(ET*2 + '1
 The cave run computes every cell the row determines (generation i holds positions i to 1,398 − i, a
 triangle of 699 generations), exactly as the infinite row padded with ether would give. `run_gun.slurm`
 runs it as a Slurm job.
+
+In full mode (every cell placed at the first frame, nothing ever removed) the gun row has about 29 million
+flies; `run_gun_full.slurm` runs it with as many threads as the job has CPUs, saving a checkpoint every hour
+(see the comments in the script for changing the core count or continuing a stopped job).

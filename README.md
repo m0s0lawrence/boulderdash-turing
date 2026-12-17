@@ -67,6 +67,16 @@ Each check prints `RESULT PASS` or `RESULT FAIL`.
 
 ## Versions
 
+- **2.5** (December 2026): a threaded cave (`src/world_mt.c`, `World(threads=N)`, `Lattice(..., threads=N)`,
+  `run_rule110.py --threads N`). The cave is cut into horizontal bands, one per thread, run as a staggered wave:
+  a band starts a frame when the band above has finished it, and starts its last row of blocks when the band
+  below has finished its first row of blocks of the frame before. A fly's move reads and writes only its own
+  row and the rows next to it, so every pair of moves that could touch a common square still happens in reading
+  order, and the result is the same as one thread's, fly for fly (`make check-mt`: random caves and reads;
+  `checks/check_threads.py`: whole Rule 110 runs, lazy and full, with 1 to 4 threads). The output gliders are
+  read inside the threads' wave, at the end of their frame. Full runs can save checkpoints and carry on from
+  them with any number of threads (`--checkpoint FILE`). `examples/glider_gun/run_gun_full.slurm` runs the
+  glider-gun row in full mode, every cell placed from the first frame and nothing removed.
 - **2.4** (December 2026): the persistent cave stores the cave in small blocks (16 x 4 squares) with a bit mask
   of the flies in each row, and walks only the blocks that hold flies, in reading order. Same rules, same
   results: `check_world.py`, and `check_world_lattice.py` on 1,406 and 5,550 cells of the glider-gun row with the
