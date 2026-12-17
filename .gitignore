@@ -4,3 +4,5 @@ bdturing/libflies.dylib
 __pycache__/
 *.pyc
 checks/neighbours.json
+check_world_mt
+*.ckpt
