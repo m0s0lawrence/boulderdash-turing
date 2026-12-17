@@ -11,7 +11,7 @@
  * band of 4 rows at a time, row by row, block by block, taking each row's flies from its mask.  Every fly acts
  * once, in the reading order of the positions at the start of the frame, exactly as in flies.c: a fly that
  * moves right or down, to a square the walk has not reached yet, is marked so the walk skips it this frame.
- * Copyright (c) 2026 Michael Lawrence.  MIT license. */
+ * Copyright (c) 2026 Soroush Hajizadeh and Michael S. Lawrence.  MIT license. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

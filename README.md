@@ -20,8 +20,8 @@ runs along all the combs and brushes each tap at exactly the moment that cell mu
 up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 
 - Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. Lawrence (arXiv link to come).
-- Videos: the 200-generation run, from the single approaching glider to the finished pattern, and the
-  glider-gun run (links to come).
+- Video: the 200-generation run, from the single approaching glider to the finished pattern, followed by
+  the glider-gun run (link to come).
 
 ## Quick start
 

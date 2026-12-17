@@ -14,7 +14,7 @@
  *
  * Storage: blocks of 16 x 4 squares as in world.c, found through a two-level directory (a hash of 64 x 64-block
  * pages, then the page) that several threads can read and add to at once.
- * Copyright (c) 2026 Michael Lawrence.  MIT license. */
+ * Copyright (c) 2026 Soroush Hajizadeh and Michael S. Lawrence.  MIT license. */
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>

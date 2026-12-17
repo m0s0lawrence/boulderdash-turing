@@ -8,7 +8,7 @@
  *   L U R D             firefly facing left / up / right / down
  *   l u r d             butterfly facing left / up / right / down
  * Anything else counts as empty.  The output is in the same format, cropped to the occupied area.
- * Copyright (c) 2026 Michael Lawrence.  MIT license. */
+ * Copyright (c) 2026 Soroush Hajizadeh and Michael S. Lawrence.  MIT license. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

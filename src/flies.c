@@ -10,7 +10,7 @@
  * which is the same thing.)
  *
  * Directions: 1 left, 2 up, 3 right, 4 down.  Kinds: 0 firefly, 1 butterfly.
- * Copyright (c) 2026 Michael Lawrence.  MIT license.
+ * Copyright (c) 2026 Soroush Hajizadeh and Michael S. Lawrence.  MIT license.
  */
 #include <stdint.h>
 #include <stdlib.h>
