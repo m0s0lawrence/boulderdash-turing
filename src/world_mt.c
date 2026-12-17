@@ -71,6 +71,7 @@ typedef struct world {
     int tnow;                                                   /* the caller's clock (wm_set_time), for reads */
     probe *P; int np, pcap, pnext, psorted, pdone;              /* reads, by time; P[pdone..pnext) wait to be collected */
     pthread_mutex_t pm; int64_t *pkey; page **plist; int npl, cpl;   /* every page, to visit them without the hash */
+    double *cost;                                               /* seconds per fly in each band, from the last step */
     int rehome, nbar, gbar;                                     /* move blocks to the memory of their band's thread */
 } world;
 
@@ -257,7 +258,7 @@ static void barrier(world *W) {                      /* all threads wait here fo
 }
 static void run_band(ctx *C, int b) {
     world *W = C->W; band *D = &W->B[b]; int last = b == W->nth - 1, F0 = W->frame, T0 = W->tnow, ih = 0, ie = 0;
-    int st = stats_on; double t0 = st ? now_s() : 0, t1;
+    int st = 1; double t0 = now_s(), t1;
     D->t_work = D->t_up = D->t_down = D->t_set = 0;
 #define TICK(acc) if (st) { t1 = now_s(); D->acc += t1 - t0; t0 = t1; }
     if (W->rehome) { rehome(C, b); barrier(W); C->ck = 0; C->cp = NULL; }
@@ -333,32 +334,40 @@ static void *thread_main(void *arg) {
         pthread_mutex_lock(&W->gm); W->ndone++; pthread_cond_broadcast(&W->dc); pthread_mutex_unlock(&W->gm);
     }
 }
-/* cut the blocks holding flies into nth bands of about equal numbers of flies; every band but the first and last
- * (which reach to -inf and +inf) at least 2 rows of blocks tall */
+/* cut the blocks holding flies into nth bands of about equal work; every band but the first and last (which reach
+ * to -inf and +inf) at least 2 rows of blocks tall.  A block's work is its flies times the time a fly took in the
+ * band that held it in the last step (threads on a busier socket, say, are slower; with no timing yet, all equal).
+ * Where the cuts fall changes only which thread moves which flies, never what they do. */
 static void partition(world *W) {
-    int n = W->na; long tot = 0, acc = 0;
-    for (int i = 0; i < n; i++) tot += W->A[i]->nfly;
+    int n = W->na; double tot = 0, acc = 0;
+    double *wt = malloc((n + 1) * sizeof(double));
+    for (int i = 0; i < n; i++) {
+        double c = 1;
+        if (W->cost) { int ob = band_of(W, W->A[i]->by); c = W->cost[ob]; }
+        wt[i] = W->A[i]->nfly * c; tot += wt[i];
+    }
     int s = 0, lo = INT32_MIN;
     for (int b = 0; b < W->nth; b++) {
-        band *D = &W->B[b]; D->lo = lo; D->nq = 0;
+        band *D = &W->B[b]; D->nq = 0;
         atomic_store(&D->top_done, 0); atomic_store(&D->all_done, 0);
         int hi;
         if (b == W->nth - 1) hi = INT32_MAX;
         else {
-            long goal = tot * (b + 1) / W->nth; int e = s;
-            while (e < n && acc + W->A[e]->nfly <= goal) acc += W->A[e++]->nfly;
+            double goal = tot * (b + 1) / W->nth; int e = s;
+            while (e < n && acc + wt[e] <= goal) acc += wt[e++];
             hi = e < n ? W->A[e]->by : (n ? W->A[n - 1]->by + 1 : 0);
             if (lo != INT32_MIN && hi < lo + 2) hi = lo + 2;
             if (lo == INT32_MIN && n && hi <= W->A[0]->by) hi = W->A[0]->by + 1;
         }
         int e = s; while (e < n && W->A[e]->by < hi) e++;
-        acc = 0; for (int i = 0; i < e; i++) acc += W->A[i]->nfly;
-        D->hi = hi;
+        acc = 0; for (int i = 0; i < e; i++) acc += wt[i];
+        D->hi = hi; D->lo = lo;
         if (D->cap < e - s + 1) { D->cap = (e - s + 1) * 2; D->A = realloc(D->A, D->cap * sizeof(block *)); }
         memcpy(D->A, W->A + s, (e - s) * sizeof(block *)); D->na = e - s;
         D->nfl = 0; for (int i = s; i < e; i++) D->nfl += W->A[i]->nfly;
         s = e; lo = hi;
     }
+    free(wt);
 }
 
 /* ---------- the API (as world.c, prefixed wm_) ---------- */
@@ -394,7 +403,7 @@ void wm_free(void *p) {
         free(P);
     }
     for (int i = 0; i < W->np; i++) { free(W->P[i].xy); free(W->P[i].code); }
-    free(W->P); free(W->plist); free(W->pkey);
+    free(W->P); free(W->plist); free(W->pkey); free(W->cost);
     free((void *)W->tk); free((void *)W->tp); free(W->A); free(W->Q); free(W);
 }
 int wm_count(void *p) { return ((world *)p)->nflies; }
@@ -474,6 +483,17 @@ int wm_step(void *p, int frames) {
         pthread_mutex_lock(&W->gm); W->ndone = 0; W->gen++; pthread_cond_broadcast(&W->gc);
         while (W->ndone < W->nth) pthread_cond_wait(&W->dc, &W->gm);
         pthread_mutex_unlock(&W->gm);
+        {   /* each band's time per fly, for the next cut (averaged with the last, so the cuts settle rather than swing) */
+            if (!W->cost) { W->cost = malloc(W->nth * sizeof(double)); for (int b = 0; b < W->nth; b++) W->cost[b] = -1; }
+            double mean = 0; int m = 0;
+            for (int b = 0; b < W->nth; b++) if (W->B[b].nfl > 0 && W->B[b].t_work > 0) { mean += W->B[b].t_work / W->B[b].nfl; m++; }
+            mean = m ? mean / m : 1;
+            for (int b = 0; b < W->nth; b++) {
+                band *D = &W->B[b]; double c = (D->nfl > 0 && D->t_work > 0) ? D->t_work / D->nfl : mean;
+                c /= mean;                                   /* relative: 1 is an average band */
+                W->cost[b] = W->cost[b] < 0 ? c : 0.5 * (W->cost[b] + c);
+            }
+        }
         if (stats_on) {
             /* per band: flies, blocks, seconds working / waiting for the band above / below / settling lists */
             fprintf(stderr, "bdstats step %d frames, %.1f s:", frames, now_s() - ts0);
