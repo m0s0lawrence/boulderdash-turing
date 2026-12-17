@@ -19,7 +19,7 @@ and a 1 cell also holds a tap spring. One firefly, the runner, released at the f
 runs along all the combs and brushes each tap at exactly the moment that cell must fire: the cave is set
 up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 
-- Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. Lawrence (arXiv link to come).
+- Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. S. Lawrence (arXiv link to come).
 - Video: the 200-generation run, from the single approaching glider to the finished pattern, followed by
   the glider-gun run (link to come).
 
