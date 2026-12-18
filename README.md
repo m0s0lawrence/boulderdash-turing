@@ -23,6 +23,11 @@ up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 - Video: the 200-generation run, from the single approaching glider to the finished pattern, followed by
   the glider-gun run (link to come).
 
+## Caves
+
+`examples/caves/` holds caves in BDCFF format, the format GDash and other Boulder Dash engines read: for now,
+one Rule 110 cell computing 0 1 0 -> 1, with its input and output gliders flying in and out along empty lanes.
+
 ## Quick start
 
 You need a C compiler and Python 3 (standard library only).
