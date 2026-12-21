@@ -21,7 +21,7 @@ up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 
 - Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. S. Lawrence (arXiv link to come).
 - Video: the 200-generation run, from the single approaching glider to the finished pattern, followed by
-  the glider-gun run (link to come).
+  the glider-gun run: https://youtu.be/HRq1BEgVNGo
 
 ## Caves
 
