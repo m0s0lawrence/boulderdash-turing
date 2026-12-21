@@ -25,8 +25,10 @@ up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 
 ## Caves
 
-`examples/caves/` holds caves in BDCFF format, the format GDash and other Boulder Dash engines read: for now,
-one Rule 110 cell computing 0 1 0 -> 1, with its input and output gliders flying in and out along empty lanes.
+`examples/caves/` holds caves in BDCFF format, the format GDash and other Boulder Dash engines read:
+one Rule 110 cell computing 0 1 0 -> 1, with its input and output gliders flying in and out along empty lanes;
+a small Rule 110 pyramid, four generations grown from a single 1; and a self-starting input row of seven input
+cells, lit by a single firefly, with the three generations above it.
 
 ## Quick start
 
