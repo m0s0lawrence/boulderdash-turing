@@ -19,7 +19,8 @@ and a 1 cell also holds a tap spring. One firefly, the runner, released at the f
 runs along all the combs and brushes each tap at exactly the moment that cell must fire: the cave is set
 up once and then left to run, with nothing injected (`bdturing/fuse.py`).
 
-- Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. S. Lawrence https://arxiv.org/abs/2612.35115
+- Paper: *Boulder Dash is Turing-complete*, S. Hajizadeh and M. S. Lawrence, arXiv:2612.35115:
+  https://arxiv.org/abs/2612.35115
 - Video: the 200-generation run, from the single approaching glider to the finished pattern, followed by
   the glider-gun run: https://youtu.be/HRq1BEgVNGo
 
@@ -172,7 +173,24 @@ of Claude (Anthropic), under the authors' direction; the authors checked the res
 
 ## Citing
 
-See `CITATION.cff`. The paper's reference will be added here once it is on arXiv.
+Please cite the paper:
+
+> S. Hajizadeh and M. S. Lawrence. Boulder Dash is Turing-complete. arXiv:2612.35115 [cs.CC], 2026.
+> https://arxiv.org/abs/2612.35115
+
+```bibtex
+@misc{hajizadeh2026boulderdash,
+  title         = {Boulder Dash is Turing-complete},
+  author        = {Hajizadeh, Soroush and Lawrence, Michael S.},
+  year          = {2026},
+  eprint        = {2612.35115},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CC},
+  url           = {https://arxiv.org/abs/2612.35115}
+}
+```
+
+`CITATION.cff` has the same, for GitHub's "Cite this repository" button.
 
 ## License
 
